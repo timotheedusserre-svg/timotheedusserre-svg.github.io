@@ -11,6 +11,8 @@
     #preis { font-size: 1.6rem; margin: 0 0 12px; }
     #chart { height: 60vh; min-height: 300px; }
     a { color: var(--accent); }
+    label { display: block; margin-top: 10px; }
+    input { display: block; font-size: 1rem; padding: 8px; width: 100%; max-width: 260px; }
   </style>
 </head>
 <body>
@@ -23,6 +25,13 @@
   <p id="rsi"></p>
   <p id="schwankung"></p>
   <p>Jede Kerze ist ein Tag. Grün: Der Kurs ist gestiegen. Rot: Er ist gefallen. Die letzte Kerze läuft noch.</p>
+  <h2>Risikorechner</h2>
+  <label>Dein Kapital in $ <input id="kapital" type="number" min="0" step="any"></label>
+  <label>Höchster Verlust in % vom Kapital <input id="prozent" type="number" min="0" step="any" value="1"></label>
+  <label>Einstiegskurs in $ <input id="einstieg" type="number" min="0" step="any"></label>
+  <label>Stoppkurs in $ (hier würdest du aussteigen) <input id="stopp" type="number" min="0" step="any"></label>
+  <p id="ergebnis">Fülle alle Felder aus.</p>
+
   <p><small>Keine Anlageberatung. Krypto kann stark schwanken, ein Totalverlust ist möglich.
     Kursdaten: Binance (BTC/USDT, entspricht ungefähr US-Dollar). Charts: <a href="https://www.tradingview.com/">TradingView</a>.</small></p>
 
@@ -97,6 +106,29 @@
         "Schwankung: In den letzten 30 Tagen hat sich der Kurs im Schnitt um " +
         zahl(bewegung / 30 * 100) + " % pro Tag bewegt.";
     }
+    function rechnen() {
+      const wert = id => Number(document.getElementById(id).value);
+      const kapital = wert("kapital"), prozent = wert("prozent");
+      const einstieg = wert("einstieg"), stopp = wert("stopp");
+      const feld = document.getElementById("ergebnis");
+      const dollar = x => x.toLocaleString("de-DE", { style: "currency", currency: "USD" });
+
+      if (!(kapital > 0 && prozent > 0 && prozent <= 100 && einstieg > 0 && stopp > 0)) {
+        feld.textContent = "Fülle alle Felder mit Zahlen über 0 aus (höchstens 100 %).";
+        return;
+      }
+      if (stopp >= einstieg) {
+        feld.textContent = "Der Stoppkurs muss unter dem Einstiegskurs liegen.";
+        return;
+      }
+      // Nie mehr kaufen, als das Kapital hergibt
+      const menge = Math.min(kapital * prozent / 100 / (einstieg - stopp), kapital / einstieg);
+      feld.textContent =
+        "Höchstens " + menge.toLocaleString("de-DE", { maximumFractionDigits: 6 }) + " BTC (Wert " +
+        dollar(menge * einstieg) + "). Verlust beim Stopp: etwa " + dollar(menge * (einstieg - stopp)) +
+        ", ohne Gebühren. Bei Kurssprüngen kann er größer sein.";
+    }
+    document.querySelectorAll("input").forEach(f => f.addEventListener("input", rechnen));
     start();
   </script>
 </body>
