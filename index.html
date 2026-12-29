@@ -4,6 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Bitcoin-Helfer</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon-192.png">
+  <meta name="theme-color" content="#111111">
   <style>
     :root { color-scheme: dark; --bg: #111; --text: #eee; --accent: #f7931a; }
     body { font-family: sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
@@ -156,6 +159,7 @@
       }
     }
     testen();
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 
     function rechnen() {
       const wert = id => Number(document.getElementById(id).value);
