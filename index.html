@@ -32,6 +32,11 @@
   <label>Stoppkurs in $ (hier würdest du aussteigen) <input id="stopp" type="number" min="0" step="any"></label>
   <p id="ergebnis">Fülle alle Felder aus.</p>
 
+  <h2>Test mit alten Daten</h2>
+  <p>Gedachte Regel: Bitcoin halten, wenn der Tagesschluss über dem 50-Tage-Durchschnitt liegt, sonst nicht. Gerechnet mit 0,1 % Gebühr pro Kauf oder Verkauf.</p>
+  <p id="test">Rechne …</p>
+  <p><small>Die Vergangenheit sagt nicht, was morgen passiert. Steuern und Kursabweichungen beim Handeln fehlen.</small></p>
+
   <p><small>Keine Anlageberatung. Krypto kann stark schwanken, ein Totalverlust ist möglich.
     Kursdaten: Binance (BTC/USDT, entspricht ungefähr US-Dollar). Charts: <a href="https://www.tradingview.com/">TradingView</a>.</small></p>
 
@@ -106,6 +111,52 @@
         "Schwankung: In den letzten 30 Tagen hat sich der Kurs im Schnitt um " +
         zahl(bewegung / 30 * 100) + " % pro Tag bewegt.";
     }
+    function simulieren(kurse) {
+      const gebuehr = 0.001;
+      const neu = () => ({ wert: 1, hoch: 1, minus: 0 });
+      const regel = neu(), halten = neu();
+      halten.wert = 1 - gebuehr;
+      let investiert = false, wechsel = 0;
+      const merken = k => {
+        k.hoch = Math.max(k.hoch, k.wert);
+        k.minus = Math.max(k.minus, 1 - k.wert / k.hoch);
+      };
+      for (let i = 49; i < kurse.length - 1; i++) {
+        const schnitt = kurse.slice(i - 49, i + 1).reduce((a, b) => a + b, 0) / 50;
+        const drin = kurse[i] > schnitt;
+        if (drin !== investiert) {
+          regel.wert *= 1 - gebuehr;
+          investiert = drin;
+          wechsel++;
+        }
+        // Die Entscheidung von heute wirkt erst auf die Bewegung bis morgen
+        const faktor = kurse[i + 1] / kurse[i];
+        if (investiert) regel.wert *= faktor;
+        halten.wert *= faktor;
+        merken(regel);
+        merken(halten);
+      }
+      return { regel, halten, wechsel, tage: kurse.length - 50 };
+    }
+
+    async function testen() {
+      const feld = document.getElementById("test");
+      try {
+        const antwort = await fetch("https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=1000");
+        if (!antwort.ok) throw new Error(antwort.status);
+        const kurse = (await antwort.json()).slice(0, -1).map(k => Number(k[4]));
+        const e = simulieren(kurse);
+        const zahl = x => x.toLocaleString("de-DE", { maximumFractionDigits: 0 });
+        const zeile = (name, k) => name + ": aus 1.000 $ wurden " + zahl(k.wert * 1000) +
+          " $. Größter Rückgang zwischendurch: " + zahl(k.minus * 100) + " %.";
+        feld.innerText = "Zeitraum: " + e.tage + " Tage, " + e.wechsel + " Käufe und Verkäufe.\n" +
+          zeile("Mit der Regel", e.regel) + "\n" + zeile("Einfach gehalten", e.halten);
+      } catch (fehler) {
+        feld.textContent = "Test konnte nicht geladen werden. Bitte Seite neu laden.";
+      }
+    }
+    testen();
+
     function rechnen() {
       const wert = id => Number(document.getElementById(id).value);
       const kapital = wert("kapital"), prozent = wert("prozent");
