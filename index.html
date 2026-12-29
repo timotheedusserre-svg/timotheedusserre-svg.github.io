@@ -24,7 +24,7 @@
   <p id="schwankung"></p>
   <p>Jede Kerze ist ein Tag. Grün: Der Kurs ist gestiegen. Rot: Er ist gefallen. Die letzte Kerze läuft noch.</p>
   <p><small>Keine Anlageberatung. Krypto kann stark schwanken, ein Totalverlust ist möglich.
-    Kursdaten: Binance. Charts: <a href="https://www.tradingview.com/">TradingView</a>.</small></p>
+    Kursdaten: Binance (BTC/USDT, entspricht ungefähr US-Dollar). Charts: <a href="https://www.tradingview.com/">TradingView</a>.</small></p>
 
   <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
   <script>
@@ -38,7 +38,7 @@
         });
         const kerzen = chart.addCandlestickSeries();
 
-        const antwort = await fetch("https://data-api.binance.vision/api/v3/klines?symbol=BTCEUR&interval=1d&limit=365");
+        const antwort = await fetch("https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=365");
         if (!antwort.ok) throw new Error(antwort.status);
         const daten = (await antwort.json()).map(k => ({
           time: k[0] / 1000,
@@ -58,7 +58,7 @@
         linie.setData(schnitt);
         erklaeren(daten);
         const letzter = daten[daten.length - 1].close;
-        preis.textContent = "1 Bitcoin: " + letzter.toLocaleString("de-DE", { style: "currency", currency: "EUR" });
+        preis.textContent = "1 Bitcoin: " + letzter.toLocaleString("de-DE", { style: "currency", currency: "USD" });
       } catch (fehler) {
         preis.textContent = "Kurs konnte nicht geladen werden. Bitte Seite neu laden.";
       }
