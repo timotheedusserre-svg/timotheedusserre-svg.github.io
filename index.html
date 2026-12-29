@@ -15,12 +15,14 @@
     #chart { height: 60vh; min-height: 300px; }
     a { color: var(--accent); }
     label { display: block; margin-top: 10px; }
+    button { font-size: 1rem; padding: 10px 16px; margin: 4px 4px 0 0; }
     input { display: block; font-size: 1rem; padding: 8px; width: 100%; max-width: 260px; }
   </style>
 </head>
 <body>
   <h1>Bitcoin-Helfer</h1>
   <p id="preis">Lade Kurs …</p>
+  <p id="live">Verbinde mit Live-Kurs …</p>
   <div id="chart"></div>
   <p><small>Blaue Linie: Durchschnitt der letzten 50 Tage.</small></p>
   <h2>Was zeigt der Chart?</h2>
@@ -28,6 +30,20 @@
   <p id="rsi"></p>
   <p id="schwankung"></p>
   <p>Jede Kerze ist ein Tag. Grün: Der Kurs ist gestiegen. Rot: Er ist gefallen. Die letzte Kerze läuft noch.</p>
+  <h2>Übungskonto (Spielgeld)</h2>
+  <p><small>Kein echtes Geld, keine Verbindung zu einem echten Konto. Gespeichert nur in diesem Browser.</small></p>
+  <p id="konto">Warte auf den Live-Kurs …</p>
+  <p id="signal"></p>
+  <label>Betrag in $ <input id="betrag" type="number" min="0" step="any" value="1000"></label>
+  <p><button id="kaufen">Kaufen</button> <button id="verkaufen">Alles verkaufen</button> <button id="neu">Neu anfangen</button></p>
+  <label>Stop-Loss in $ (verkauft, wenn der Kurs so tief fällt) <input id="sl" type="number" min="0" step="any"></label>
+  <label>Take-Profit in $ (verkauft, wenn der Kurs so hoch steigt) <input id="tp" type="number" min="0" step="any"></label>
+  <p><button id="setzen">Stop und Ziel speichern</button></p>
+  <p id="auftrag"></p>
+  <p><small>Leeres Feld = nicht gesetzt. Beides wirkt nur, solange die App geöffnet ist.</small></p>
+  <p id="meldung"></p>
+  <p id="verlauf"></p>
+
   <h2>Risikorechner</h2>
   <label>Dein Kapital in $ <input id="kapital" type="number" min="0" step="any"></label>
   <label>Höchster Verlust in % vom Kapital <input id="prozent" type="number" min="0" step="any" value="1"></label>
@@ -74,6 +90,7 @@
         }
         linie.setData(schnitt);
         erklaeren(daten);
+        live(kerzen, preis);
         const letzter = daten[daten.length - 1].close;
         preis.textContent = "1 Bitcoin: " + letzter.toLocaleString("de-DE", { style: "currency", currency: "USD" });
       } catch (fehler) {
@@ -87,6 +104,7 @@
 
       const schnitt = kurse.slice(-50).reduce((a, b) => a + b, 0) / 50;
       const abstand = (kurse[kurse.length - 1] / schnitt - 1) * 100;
+      regelDrueber = abstand > 0;
       document.getElementById("trend").textContent =
         "Trend: Der letzte Tagesschluss liegt " + zahl(Math.abs(abstand)) + " % " +
         (abstand >= 0 ? "über" : "unter") + " dem 50-Tage-Durchschnitt.";
@@ -161,6 +179,118 @@
     testen();
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 
+    let kurs = 0;
+
+    const GEBUEHR = 0.001;
+    const START = () => ({ bargeld: 10000, btc: 0, verlauf: [] });
+    let konto = START();
+    try { konto = JSON.parse(localStorage.getItem("uebungskonto")) || konto; } catch (e) {}
+    let regelDrueber = null;
+    const dollar = x => x.toLocaleString("de-DE", { style: "currency", currency: "USD" });
+    const melden = text => { document.getElementById("meldung").textContent = text; };
+
+    function speichern() {
+      try { localStorage.setItem("uebungskonto", JSON.stringify(konto)); } catch (e) {}
+    }
+
+    function kontoZeigen() {
+      if (!(kurs > 0)) return;
+      const gesamt = konto.bargeld + konto.btc * kurs;
+      document.getElementById("konto").textContent =
+        "Gesamt: " + dollar(gesamt) + " (" + (gesamt >= 10000 ? "+" : "−") + dollar(Math.abs(gesamt - 10000)) +
+        "). Bargeld: " + dollar(konto.bargeld) + ". Bitcoin: " +
+        konto.btc.toLocaleString("de-DE", { maximumFractionDigits: 6 }) + " BTC.";
+      if (regelDrueber !== null) {
+        const hat = konto.btc > 0;
+        const wort = regelDrueber ? (hat ? "Halten" : "Kaufen") : (hat ? "Verkaufen" : "Abwarten");
+        document.getElementById("signal").textContent =
+          "Übungsregel (50-Tage-Durchschnitt): " + wort + ". Sie liegt oft falsch und ist keine Empfehlung für echtes Geld.";
+      }
+      document.getElementById("auftrag").textContent = konto.sl || konto.tp
+        ? "Aktiv: Stop-Loss " + (konto.sl ? dollar(konto.sl) : "keiner") + ", Take-Profit " + (konto.tp ? dollar(konto.tp) : "keiner") + "."
+        : "Kein Stop-Loss und kein Take-Profit aktiv.";
+      document.getElementById("verlauf").innerText = konto.verlauf.slice(-5).reverse().join("\n");
+    }
+
+    function notieren(art, menge) {
+      konto.verlauf.push(new Date().toLocaleString("de-DE") + ": " + art + " " +
+        menge.toLocaleString("de-DE", { maximumFractionDigits: 6 }) + " BTC zu " + dollar(kurs));
+      speichern();
+      kontoZeigen();
+    }
+
+    function kaufen() {
+      const betrag = Number(document.getElementById("betrag").value);
+      if (!(kurs > 0)) return melden("Noch kein Live-Kurs.");
+      if (!(betrag > 0 && betrag <= konto.bargeld)) return melden("Der Betrag muss über 0 und höchstens so groß wie dein Bargeld sein.");
+      const menge = betrag * (1 - GEBUEHR) / kurs;
+      konto.bargeld -= betrag;
+      konto.btc += menge;
+      melden("Gekauft (Spielgeld).");
+      notieren("Kauf", menge);
+    }
+
+    function verkaufen() {
+      if (!(kurs > 0 && konto.btc > 0)) return melden("Du hast gerade keine Bitcoin zum Verkaufen.");
+      const menge = konto.btc;
+      konto.sl = 0;
+      konto.tp = 0;
+      konto.bargeld += menge * kurs * (1 - GEBUEHR);
+      konto.btc = 0;
+      melden("Verkauft (Spielgeld).");
+      notieren("Verkauf", menge);
+    }
+
+    function setzen() {
+      const sl = Number(document.getElementById("sl").value);
+      const tp = Number(document.getElementById("tp").value);
+      if (!(kurs > 0 && konto.btc > 0)) return melden("Kauf zuerst Bitcoin mit Spielgeld.");
+      if (sl && !(sl > 0 && sl < kurs)) return melden("Der Stop-Loss muss unter dem jetzigen Kurs liegen.");
+      if (tp && !(tp > kurs)) return melden("Der Take-Profit muss über dem jetzigen Kurs liegen.");
+      konto.sl = sl;
+      konto.tp = tp;
+      speichern();
+      melden("Gespeichert.");
+      kontoZeigen();
+    }
+
+    function pruefen() {
+      if (!(konto.btc > 0)) return;
+      const grund = konto.sl && kurs <= konto.sl ? "Stop-Loss" : konto.tp && kurs >= konto.tp ? "Take-Profit" : "";
+      if (!grund) return;
+      verkaufen();
+      melden(grund + " erreicht: im Übungskonto verkauft.");
+    }
+
+    document.getElementById("setzen").onclick = setzen;
+    document.getElementById("kaufen").onclick = kaufen;
+    document.getElementById("verkaufen").onclick = verkaufen;
+    document.getElementById("neu").onclick = () => {
+      if (!confirm("Übungskonto wirklich zurücksetzen?")) return;
+      konto = START();
+      speichern();
+      melden("Neu gestartet mit 10.000 $.");
+      kontoZeigen();
+    };
+
+    function live(kerzen, preis) {
+      const status = document.getElementById("live");
+      const leitung = new WebSocket("wss://data-stream.binance.vision/ws/btcusdt@kline_1d");
+      leitung.onmessage = nachricht => {
+        const k = JSON.parse(nachricht.data).k;
+        kurs = Number(k.c);
+        kerzen.update({ time: k.t / 1000, open: Number(k.o), high: Number(k.h), low: Number(k.l), close: kurs });
+        preis.textContent = "1 Bitcoin: " + kurs.toLocaleString("de-DE", { style: "currency", currency: "USD" });
+        status.textContent = "Live, zuletzt aktualisiert um " + new Date().toLocaleTimeString("de-DE");
+        pruefen();
+        kontoZeigen();
+      };
+      leitung.onclose = () => {
+        status.textContent = "Live-Verbindung unterbrochen, neuer Versuch …";
+        setTimeout(() => live(kerzen, preis), 5000);
+      };
+    }
+
     function rechnen() {
       const wert = id => Number(document.getElementById(id).value);
       const kapital = wert("kapital"), prozent = wert("prozent");
@@ -183,7 +313,7 @@
         dollar(menge * einstieg) + "). Verlust beim Stopp: etwa " + dollar(menge * (einstieg - stopp)) +
         ", ohne Gebühren. Bei Kurssprüngen kann er größer sein.";
     }
-    document.querySelectorAll("input").forEach(f => f.addEventListener("input", rechnen));
+    document.querySelectorAll("#kapital, #prozent, #einstieg, #stopp").forEach(f => f.addEventListener("input", rechnen));
     start();
   </script>
 </body>
