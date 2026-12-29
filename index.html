@@ -5,13 +5,52 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Bitcoin-Helfer</title>
   <style>
-    body { font-family: sans-serif; background: #111; color: #eee; padding: 20px; }
-    h1 { color: #f7931a; }
+    :root { color-scheme: dark; --bg: #111; --text: #eee; --accent: #f7931a; }
+    body { font-family: sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
+    h1 { color: var(--accent); margin: 0 0 8px; }
+    #preis { font-size: 1.6rem; margin: 0 0 12px; }
+    #chart { height: 60vh; min-height: 300px; }
+    a { color: var(--accent); }
   </style>
 </head>
 <body>
   <h1>Bitcoin-Helfer</h1>
-  <p>Hier entsteht meine Chart-Analyse.</p>
-  <p><small>Keine Anlageberatung. Krypto kann stark schwanken, ein Totalverlust ist möglich.</small></p>
+  <p id="preis">Lade Kurs …</p>
+  <div id="chart"></div>
+  <p>Jede Kerze ist ein Tag. Grün: Der Kurs ist gestiegen. Rot: Er ist gefallen. Die letzte Kerze läuft noch.</p>
+  <p><small>Keine Anlageberatung. Krypto kann stark schwanken, ein Totalverlust ist möglich.
+    Kursdaten: Binance. Charts: <a href="https://www.tradingview.com/">TradingView</a>.</small></p>
+
+  <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+  <script>
+    async function start() {
+      const preis = document.getElementById("preis");
+      try {
+        const chart = LightweightCharts.createChart(document.getElementById("chart"), {
+          autoSize: true,
+          layout: { background: { color: "#111" }, textColor: "#eee" },
+          grid: { vertLines: { color: "#222" }, horzLines: { color: "#222" } }
+        });
+        const kerzen = chart.addCandlestickSeries();
+
+        const antwort = await fetch("https://data-api.binance.vision/api/v3/klines?symbol=BTCEUR&interval=1d&limit=365");
+        if (!antwort.ok) throw new Error(antwort.status);
+        const daten = (await antwort.json()).map(k => ({
+          time: k[0] / 1000,
+          open: Number(k[1]),
+          high: Number(k[2]),
+          low: Number(k[3]),
+          close: Number(k[4])
+        }));
+
+        kerzen.setData(daten);
+        const letzter = daten[daten.length - 1].close;
+        preis.textContent = "1 Bitcoin: " + letzter.toLocaleString("de-DE", { style: "currency", currency: "EUR" });
+      } catch (fehler) {
+        preis.textContent = "Kurs konnte nicht geladen werden. Bitte Seite neu laden.";
+      }
+    }
+    start();
+  </script>
 </body>
 </html>
