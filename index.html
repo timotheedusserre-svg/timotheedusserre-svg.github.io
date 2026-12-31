@@ -23,13 +23,18 @@
   <h1>Bitcoin-Helfer</h1>
   <p id="preis">Lade Kurs …</p>
   <p id="live">Verbinde mit Live-Kurs …</p>
+  <p>Eine Kerze =
+    <button data-iv="1m">1 Minute</button>
+    <button data-iv="15m">15 Minuten</button>
+    <button data-iv="1h">1 Stunde</button>
+    <button data-iv="1d">1 Tag</button></p>
   <div id="chart"></div>
-  <p><small>Blaue Linie: Durchschnitt der letzten 50 Tage.</small></p>
+  <p><small>Blaue Linie: Durchschnitt der letzten 50 Kerzen. Die Texte und die Übungsregel unten rechnen immer mit Tagen.</small></p>
   <h2>Was zeigt der Chart?</h2>
   <p id="trend"></p>
   <p id="rsi"></p>
   <p id="schwankung"></p>
-  <p>Jede Kerze ist ein Tag. Grün: Der Kurs ist gestiegen. Rot: Er ist gefallen. Die letzte Kerze läuft noch.</p>
+  <p>Grün: Der Kurs ist gestiegen. Rot: Er ist gefallen. Die letzte Kerze läuft noch.</p>
   <h2>Übungskonto (Spielgeld)</h2>
   <p><small>Kein echtes Geld, keine Verbindung zu einem echten Konto. Gespeichert nur in diesem Browser.</small></p>
   <p id="konto">Warte auf den Live-Kurs …</p>
@@ -61,42 +66,61 @@
 
   <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
   <script>
+    let chart, kerzen, linie, leitung, daten = [], wahl = 0, linien = [];
+
+    async function laden(intervall) {
+      const antwort = await fetch("https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&limit=500&interval=" + intervall);
+      if (!antwort.ok) throw new Error(antwort.status);
+      return (await antwort.json()).map(k => kerze(k[0], k[1], k[2], k[3], k[4]));
+    }
+
+    // Uhrzeit auf die Zeit deines Geräts umrechnen
+    function kerze(zeit, o, h, l, c) {
+      const versatz = new Date(zeit).getTimezoneOffset() * 60;
+      return { time: zeit / 1000 - versatz, open: Number(o), high: Number(h), low: Number(l), close: Number(c) };
+    }
+
+    function schnittPunkt(i) {
+      const summe = daten.slice(i - 49, i + 1).reduce((s, k) => s + k.close, 0);
+      return { time: daten[i].time, value: summe / 50 };
+    }
+
+    async function zeigen(intervall) {
+      const nummer = ++wahl;
+      if (leitung) { leitung.onclose = leitung.onmessage = null; leitung.close(); }
+      document.getElementById("live").textContent = "Lade Chart …";
+      try {
+        const neu = await laden(intervall);
+        if (nummer !== wahl) return;
+        daten = neu;
+        kerzen.setData(daten);
+        linie.setData(daten.slice(49).map((k, i) => schnittPunkt(i + 49)));
+        chart.timeScale().applyOptions({ timeVisible: intervall !== "1d", secondsVisible: false });
+        chart.timeScale().scrollToRealTime();
+        live(intervall, nummer);
+      } catch (fehler) {
+        document.getElementById("live").textContent = "Chart konnte nicht geladen werden. Bitte noch einmal tippen.";
+      }
+    }
+
     async function start() {
       const preis = document.getElementById("preis");
       try {
-        const chart = LightweightCharts.createChart(document.getElementById("chart"), {
+        chart = LightweightCharts.createChart(document.getElementById("chart"), {
           autoSize: true,
           layout: { background: { color: "#111" }, textColor: "#eee" },
           grid: { vertLines: { color: "#222" }, horzLines: { color: "#222" } }
         });
-        const kerzen = chart.addCandlestickSeries();
-
-        const antwort = await fetch("https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=365");
-        if (!antwort.ok) throw new Error(antwort.status);
-        const daten = (await antwort.json()).map(k => ({
-          time: k[0] / 1000,
-          open: Number(k[1]),
-          high: Number(k[2]),
-          low: Number(k[3]),
-          close: Number(k[4])
-        }));
-
-        kerzen.setData(daten);
-        const linie = chart.addLineSeries({ color: "#4da3ff", lineWidth: 2 });
-        const schnitt = [];
-        for (let i = 49; i < daten.length; i++) {
-          const summe = daten.slice(i - 49, i + 1).reduce((s, k) => s + k.close, 0);
-          schnitt.push({ time: daten[i].time, value: summe / 50 });
-        }
-        linie.setData(schnitt);
-        erklaeren(daten);
-        live(kerzen, preis);
-        const letzter = daten[daten.length - 1].close;
-        preis.textContent = "1 Bitcoin: " + letzter.toLocaleString("de-DE", { style: "currency", currency: "USD" });
+        kerzen = chart.addCandlestickSeries();
+        linie = chart.addLineSeries({ color: "#4da3ff", lineWidth: 2 });
+        document.querySelectorAll("[data-iv]").forEach(b => b.onclick = () => zeigen(b.dataset.iv));
+        erklaeren(await laden("1d"));
+        await zeigen("1m");
       } catch (fehler) {
         preis.textContent = "Kurs konnte nicht geladen werden. Bitte Seite neu laden.";
       }
     }
+
     function erklaeren(daten) {
       // Nur abgeschlossene Tage auswerten (die letzte Kerze läuft noch)
       const kurse = daten.slice(0, -1).map(k => k.close);
@@ -195,6 +219,7 @@
 
     function kontoZeigen() {
       if (!(kurs > 0)) return;
+      linienZeigen();
       const gesamt = konto.bargeld + konto.btc * kurs;
       document.getElementById("konto").textContent =
         "Gesamt: " + dollar(gesamt) + " (" + (gesamt >= 10000 ? "+" : "−") + dollar(Math.abs(gesamt - 10000)) +
@@ -273,22 +298,37 @@
       kontoZeigen();
     };
 
-    function live(kerzen, preis) {
+    function live(intervall, nummer) {
       const status = document.getElementById("live");
-      const leitung = new WebSocket("wss://data-stream.binance.vision/ws/btcusdt@kline_1d");
+      leitung = new WebSocket("wss://data-stream.binance.vision/ws/btcusdt@kline_" + intervall);
       leitung.onmessage = nachricht => {
         const k = JSON.parse(nachricht.data).k;
-        kurs = Number(k.c);
-        kerzen.update({ time: k.t / 1000, open: Number(k.o), high: Number(k.h), low: Number(k.l), close: kurs });
-        preis.textContent = "1 Bitcoin: " + kurs.toLocaleString("de-DE", { style: "currency", currency: "USD" });
+        const neu = kerze(k.t, k.o, k.h, k.l, k.c);
+        kurs = neu.close;
+        if (daten[daten.length - 1].time === neu.time) daten[daten.length - 1] = neu;
+        else daten.push(neu);
+        kerzen.update(neu);
+        linie.update(schnittPunkt(daten.length - 1));
+        document.getElementById("preis").textContent =
+          "1 Bitcoin: " + kurs.toLocaleString("de-DE", { style: "currency", currency: "USD" });
         status.textContent = "Live, zuletzt aktualisiert um " + new Date().toLocaleTimeString("de-DE");
         pruefen();
         kontoZeigen();
       };
       leitung.onclose = () => {
+        if (nummer !== wahl) return;
         status.textContent = "Live-Verbindung unterbrochen, neuer Versuch …";
-        setTimeout(() => live(kerzen, preis), 5000);
+        setTimeout(() => { if (nummer === wahl) zeigen(intervall); }, 5000);
       };
+    }
+
+    // Stop-Loss und Take-Profit als Linien im Chart
+    function linienZeigen() {
+      if (!kerzen) return;
+      linien.forEach(l => kerzen.removePriceLine(l));
+      linien = [[konto.sl, "#ef5350", "Stop"], [konto.tp, "#26a69a", "Ziel"]]
+        .filter(e => e[0])
+        .map(e => kerzen.createPriceLine({ price: e[0], color: e[1], title: e[2] }));
     }
 
     function rechnen() {
