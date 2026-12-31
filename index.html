@@ -13,6 +13,9 @@
     h1 { color: var(--accent); margin: 0 0 8px; }
     #preis { font-size: 1.6rem; margin: 0 0 12px; }
     #chart { height: 60vh; min-height: 300px; }
+    #rahmen { position: relative; }
+    #uhr { position: absolute; right: 0; z-index: 10; pointer-events: none; text-align: center;
+      font-size: 0.8rem; padding: 2px 0; background: var(--accent); color: #111; display: none; }
     a { color: var(--accent); }
     label { display: block; margin-top: 10px; }
     button { font-size: 1rem; padding: 10px 16px; margin: 4px 4px 0 0; }
@@ -28,7 +31,7 @@
     <button data-iv="15m">15 Minuten</button>
     <button data-iv="1h">1 Stunde</button>
     <button data-iv="1d">1 Tag</button></p>
-  <div id="chart"></div>
+  <div id="rahmen"><div id="chart"></div><div id="uhr"></div></div>
   <p><small>Blaue Linie: Durchschnitt der letzten 50 Kerzen. Die Texte und die Übungsregel unten rechnen immer mit Tagen.</small></p>
   <h2>Was zeigt der Chart?</h2>
   <p id="trend"></p>
@@ -85,6 +88,27 @@
       return { time: daten[i].time, value: summe / 50 };
     }
 
+    const DAUER = { "1m": 60, "15m": 900, "1h": 3600, "1d": 86400 };
+    let takt = "1m";
+
+    // Restzeit bis zur nächsten Kerze, als Text
+    function restzeit(sekunden, jetzt) {
+      const rest = sekunden - Math.floor(jetzt / 1000) % sekunden;
+      const zwei = x => String(x).padStart(2, "0");
+      const h = Math.floor(rest / 3600), m = Math.floor(rest % 3600 / 60), sek = rest % 60;
+      return h ? h + ":" + zwei(m) + ":" + zwei(sek) : zwei(m) + ":" + zwei(sek);
+    }
+
+    function uhrZeigen() {
+      const uhr = document.getElementById("uhr");
+      const y = kerzen && kurs > 0 ? kerzen.priceToCoordinate(kurs) : null;
+      if (y === null) { uhr.style.display = "none"; return; }
+      uhr.textContent = restzeit(DAUER[takt], Date.now());
+      uhr.style.display = "block";
+      uhr.style.width = chart.priceScale("right").width() + "px";
+      uhr.style.top = (y + 11) + "px";
+    }
+
     async function zeigen(intervall) {
       const nummer = ++wahl;
       if (leitung) { leitung.onclose = leitung.onmessage = null; leitung.close(); }
@@ -93,6 +117,7 @@
         const neu = await laden(intervall);
         if (nummer !== wahl) return;
         daten = neu;
+        takt = intervall;
         kerzen.setData(daten);
         linie.setData(daten.slice(49).map((k, i) => schnittPunkt(i + 49)));
         chart.timeScale().applyOptions({ timeVisible: intervall !== "1d", secondsVisible: false });
@@ -116,6 +141,7 @@
         document.querySelectorAll("[data-iv]").forEach(b => b.onclick = () => zeigen(b.dataset.iv));
         erklaeren(await laden("1d"));
         await zeigen("1m");
+        setInterval(uhrZeigen, 250);
       } catch (fehler) {
         preis.textContent = "Kurs konnte nicht geladen werden. Bitte Seite neu laden.";
       }
