@@ -10,6 +10,20 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div id="order" hidden>
+    <p><strong>BTC / USD · Order</strong> <button id="zu">✕</button></p>
+    <div class="zwei"><button id="sverkauf">Verkauf</button><button id="skauf">Kauf</button></div>
+    <p><button id="amarkt">Markt</button> <button id="alimit">Limit</button></p>
+    <label id="limitfeld">Limit-Preis in $ <input id="limit" type="number" step="any"></label>
+    <label><span id="prozentwert"></span> <input id="anteil" type="range" min="1" max="100" value="25"></label>
+    <div id="ausstiege">
+      <label><input id="tpan" type="checkbox"> Take-Profit Preis</label><input id="otp" type="number" step="any">
+      <label><input id="slan" type="checkbox"> Stop-Loss Preis</label><input id="osl" type="number" step="any">
+    </div>
+    <p><button id="senden"></button></p>
+    <p id="ordertext"></p>
+  </div>
+  <p id="wartend" hidden></p>
   <header>
     <strong>₿ BTC / USD</strong>
     <span id="intervalle"></span>
@@ -72,6 +86,7 @@
   <script src="analyse.js"></script>
   <script src="konto.js"></script>
   <script src="chart.js"></script>
+  <script src="order.js"></script>
   <script src="planer.js"></script>
 </body>
 </html>
