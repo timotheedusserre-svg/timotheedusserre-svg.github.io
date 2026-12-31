@@ -7,380 +7,71 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon-192.png">
   <meta name="theme-color" content="#111111">
-  <style>
-    :root { color-scheme: dark; --bg: #111; --text: #eee; --accent: #f7931a; }
-    body { font-family: sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
-    h1 { color: var(--accent); margin: 0 0 8px; }
-    #preis { font-size: 1.6rem; margin: 0 0 12px; }
-    #chart { height: 60vh; min-height: 300px; }
-    #rahmen { position: relative; }
-    #uhr { position: absolute; right: 0; z-index: 10; pointer-events: none; text-align: center;
-      font-size: 0.8rem; padding: 2px 0; background: var(--accent); color: #111; display: none; }
-    a { color: var(--accent); }
-    label { display: block; margin-top: 10px; }
-    button { font-size: 1rem; padding: 10px 16px; margin: 4px 4px 0 0; }
-    input { display: block; font-size: 1rem; padding: 8px; width: 100%; max-width: 260px; }
-  </style>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <h1>Bitcoin-Helfer</h1>
-  <p id="preis">Lade Kurs …</p>
-  <p id="live">Verbinde mit Live-Kurs …</p>
-  <p>Eine Kerze =
-    <button data-iv="1m">1 Minute</button>
-    <button data-iv="15m">15 Minuten</button>
-    <button data-iv="1h">1 Stunde</button>
-    <button data-iv="1d">1 Tag</button></p>
-  <div id="rahmen"><div id="chart"></div><div id="uhr"></div></div>
-  <p><small>Blaue Linie: Durchschnitt der letzten 50 Kerzen. Die Texte und die Übungsregel unten rechnen immer mit Tagen.</small></p>
-  <h2>Was zeigt der Chart?</h2>
-  <p id="trend"></p>
-  <p id="rsi"></p>
-  <p id="schwankung"></p>
-  <p>Grün: Der Kurs ist gestiegen. Rot: Er ist gefallen. Die letzte Kerze läuft noch.</p>
-  <h2>Übungskonto (Spielgeld)</h2>
-  <p><small>Kein echtes Geld, keine Verbindung zu einem echten Konto. Gespeichert nur in diesem Browser.</small></p>
-  <p id="konto">Warte auf den Live-Kurs …</p>
-  <p id="signal"></p>
-  <label>Betrag in $ <input id="betrag" type="number" min="0" step="any" value="1000"></label>
-  <p><button id="kaufen">Kaufen</button> <button id="verkaufen">Alles verkaufen</button> <button id="neu">Neu anfangen</button></p>
-  <label>Stop-Loss in $ (verkauft, wenn der Kurs so tief fällt) <input id="sl" type="number" min="0" step="any"></label>
-  <label>Take-Profit in $ (verkauft, wenn der Kurs so hoch steigt) <input id="tp" type="number" min="0" step="any"></label>
-  <p><button id="setzen">Stop und Ziel speichern</button></p>
-  <p id="auftrag"></p>
-  <p><small>Leeres Feld = nicht gesetzt. Beides wirkt nur, solange die App geöffnet ist.</small></p>
-  <p id="meldung"></p>
-  <p id="verlauf"></p>
-
-  <h2>Risikorechner</h2>
-  <label>Dein Kapital in $ <input id="kapital" type="number" min="0" step="any"></label>
-  <label>Höchster Verlust in % vom Kapital <input id="prozent" type="number" min="0" step="any" value="1"></label>
-  <label>Einstiegskurs in $ <input id="einstieg" type="number" min="0" step="any"></label>
-  <label>Stoppkurs in $ (hier würdest du aussteigen) <input id="stopp" type="number" min="0" step="any"></label>
-  <p id="ergebnis">Fülle alle Felder aus.</p>
-
-  <h2>Test mit alten Daten</h2>
-  <p>Gedachte Regel: Bitcoin halten, wenn der Tagesschluss über dem 50-Tage-Durchschnitt liegt, sonst nicht. Gerechnet mit 0,1 % Gebühr pro Kauf oder Verkauf.</p>
-  <p id="test">Rechne …</p>
-  <p><small>Die Vergangenheit sagt nicht, was morgen passiert. Steuern und Kursabweichungen beim Handeln fehlen.</small></p>
-
-  <p><small>Keine Anlageberatung. Krypto kann stark schwanken, ein Totalverlust ist möglich.
-    Kursdaten: Binance (BTC/USDT, entspricht ungefähr US-Dollar). Charts: <a href="https://www.tradingview.com/">TradingView</a>.</small></p>
-
+  <header>
+    <strong>₿ BTC / USD</strong>
+    <span id="intervalle"></span>
+    <button id="art">Linie / Kerzen</button>
+    <button id="ma" class="an">Durchschnitt</button>
+    <span id="live">Verbinde …</span>
+  </header>
+  <main>
+    <section id="rahmen">
+      <div id="chart"></div>
+      <div id="info">
+        <div id="ohlc"></div>
+        <button id="verkaufen" class="rot">VERKAUF<br><b></b></button>
+        <button id="kaufen" class="blau">KAUF<br><b></b></button>
+      </div>
+      <div id="uhr"></div>
+    </section>
+    <aside>
+      <h2>Trade-Planer (Übung)</h2>
+      <label>Mein Guthaben in $ <input id="guthaben" type="number" min="0" step="any"></label>
+      <label>Höchstens verlieren in $ <input id="verlust" type="number" min="0" step="any" value="50"></label>
+      <label>Gewinnen möchte ich in $ <input id="ziel" type="number" min="0" step="any" value="100"></label>
+      <button id="rechne" class="blau">Ausrechnen</button>
+      <p id="plan"></p>
+      <button id="starten" class="an" hidden>Mit Spielgeld so kaufen</button>
+      <p id="meldung"></p>
+      <details>
+        <summary>Selbst handeln</summary>
+        <label>Kaufbetrag in $ <input id="betrag" type="number" min="0" step="any" value="500"></label>
+        <label>Stop-Loss (Bitcoin-Kurs) <input id="sl" type="number" min="0" step="any"></label>
+        <label>Take-Profit (Bitcoin-Kurs) <input id="tp" type="number" min="0" step="any"></label>
+        <button id="setzen">Stop und Ziel speichern</button>
+        <p>Kaufen und verkaufen: Knöpfe oben im Chart.</p>
+        <button id="neu">Konto neu anfangen</button>
+      </details>
+      <p id="auftrag"></p>
+    </aside>
+  </main>
+  <div id="leiste">
+    <div id="zahlen">
+      <span>Unrealisierter G&amp;V <b id="unreal">–</b></span>
+      <span>Realisierter G&amp;V <b id="real">–</b></span>
+      <span>Kapital <b id="kapitalstand">–</b></span>
+      <span>Verfügbar <b id="frei">–</b></span>
+    </div>
+    <p><button id="tabpos" class="an">Positionen</button> <button id="tabver">Handelsverlauf</button></p>
+    <p id="pos"></p>
+    <p id="verlauf" hidden></p>
+  </div>
+  <div class="unten">
+    <details>
+      <summary>Chart-Erklärung und Test mit alten Daten</summary>
+      <p id="signal"></p><p id="trend"></p><p id="rsi"></p><p id="schwankung"></p>
+      <p>Test der Regel (über dem 50-Tage-Durchschnitt halten, 0,1 % Gebühr):</p>
+      <p id="test">Rechne …</p>
+    </details>
+    <p><small>Nur zum Üben, keine Anlageberatung. Kursdaten: Binance (BTC/USDT). Charts: <a href="https://www.tradingview.com/">TradingView</a>.</small></p>
+  </div>
   <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-  <script>
-    let chart, kerzen, linie, leitung, daten = [], wahl = 0, linien = [];
-
-    async function laden(intervall) {
-      const antwort = await fetch("https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&limit=500&interval=" + intervall);
-      if (!antwort.ok) throw new Error(antwort.status);
-      return (await antwort.json()).map(k => kerze(k[0], k[1], k[2], k[3], k[4]));
-    }
-
-    // Uhrzeit auf die Zeit deines Geräts umrechnen
-    function kerze(zeit, o, h, l, c) {
-      const versatz = new Date(zeit).getTimezoneOffset() * 60;
-      return { time: zeit / 1000 - versatz, open: Number(o), high: Number(h), low: Number(l), close: Number(c) };
-    }
-
-    function schnittPunkt(i) {
-      const summe = daten.slice(i - 49, i + 1).reduce((s, k) => s + k.close, 0);
-      return { time: daten[i].time, value: summe / 50 };
-    }
-
-    const DAUER = { "1m": 60, "15m": 900, "1h": 3600, "1d": 86400 };
-    let takt = "1m";
-
-    // Restzeit bis zur nächsten Kerze, als Text
-    function restzeit(sekunden, jetzt) {
-      const rest = sekunden - Math.floor(jetzt / 1000) % sekunden;
-      const zwei = x => String(x).padStart(2, "0");
-      const h = Math.floor(rest / 3600), m = Math.floor(rest % 3600 / 60), sek = rest % 60;
-      return h ? h + ":" + zwei(m) + ":" + zwei(sek) : zwei(m) + ":" + zwei(sek);
-    }
-
-    function uhrZeigen() {
-      const uhr = document.getElementById("uhr");
-      const y = kerzen && kurs > 0 ? kerzen.priceToCoordinate(kurs) : null;
-      if (y === null) { uhr.style.display = "none"; return; }
-      uhr.textContent = restzeit(DAUER[takt], Date.now());
-      uhr.style.display = "block";
-      uhr.style.width = chart.priceScale("right").width() + "px";
-      uhr.style.top = (y + 11) + "px";
-    }
-
-    async function zeigen(intervall) {
-      const nummer = ++wahl;
-      if (leitung) { leitung.onclose = leitung.onmessage = null; leitung.close(); }
-      document.getElementById("live").textContent = "Lade Chart …";
-      try {
-        const neu = await laden(intervall);
-        if (nummer !== wahl) return;
-        daten = neu;
-        takt = intervall;
-        kerzen.setData(daten);
-        linie.setData(daten.slice(49).map((k, i) => schnittPunkt(i + 49)));
-        chart.timeScale().applyOptions({ timeVisible: intervall !== "1d", secondsVisible: false });
-        chart.timeScale().scrollToRealTime();
-        live(intervall, nummer);
-      } catch (fehler) {
-        document.getElementById("live").textContent = "Chart konnte nicht geladen werden. Bitte noch einmal tippen.";
-      }
-    }
-
-    async function start() {
-      const preis = document.getElementById("preis");
-      try {
-        chart = LightweightCharts.createChart(document.getElementById("chart"), {
-          autoSize: true,
-          layout: { background: { color: "#111" }, textColor: "#eee" },
-          grid: { vertLines: { color: "#222" }, horzLines: { color: "#222" } }
-        });
-        kerzen = chart.addCandlestickSeries();
-        linie = chart.addLineSeries({ color: "#4da3ff", lineWidth: 2 });
-        document.querySelectorAll("[data-iv]").forEach(b => b.onclick = () => zeigen(b.dataset.iv));
-        erklaeren(await laden("1d"));
-        await zeigen("1m");
-        setInterval(uhrZeigen, 250);
-      } catch (fehler) {
-        preis.textContent = "Kurs konnte nicht geladen werden. Bitte Seite neu laden.";
-      }
-    }
-
-    function erklaeren(daten) {
-      // Nur abgeschlossene Tage auswerten (die letzte Kerze läuft noch)
-      const kurse = daten.slice(0, -1).map(k => k.close);
-      const zahl = x => x.toLocaleString("de-DE", { maximumFractionDigits: 1 });
-
-      const schnitt = kurse.slice(-50).reduce((a, b) => a + b, 0) / 50;
-      const abstand = (kurse[kurse.length - 1] / schnitt - 1) * 100;
-      regelDrueber = abstand > 0;
-      document.getElementById("trend").textContent =
-        "Trend: Der letzte Tagesschluss liegt " + zahl(Math.abs(abstand)) + " % " +
-        (abstand >= 0 ? "über" : "unter") + " dem 50-Tage-Durchschnitt.";
-
-      // RSI über 14 Tage (nach Wilder)
-      let plus = 0, minus = 0;
-      for (let i = 1; i < kurse.length; i++) {
-        const d = kurse[i] - kurse[i - 1];
-        const n = Math.min(i, 14);
-        plus = (plus * (n - 1) + Math.max(d, 0)) / n;
-        minus = (minus * (n - 1) + Math.max(-d, 0)) / n;
-      }
-      const rsi = 100 - 100 / (1 + plus / minus);
-      let text = "im mittleren Bereich.";
-      if (rsi > 70) text = "hoch: Der Kurs ist zuletzt stark gestiegen.";
-      if (rsi < 30) text = "niedrig: Der Kurs ist zuletzt stark gefallen.";
-      document.getElementById("rsi").textContent =
-        "RSI (0 bis 100): " + zahl(rsi) + ", das ist " + text;
-
-      let bewegung = 0;
-      for (let i = kurse.length - 30; i < kurse.length; i++) {
-        bewegung += Math.abs(kurse[i] / kurse[i - 1] - 1);
-      }
-      document.getElementById("schwankung").textContent =
-        "Schwankung: In den letzten 30 Tagen hat sich der Kurs im Schnitt um " +
-        zahl(bewegung / 30 * 100) + " % pro Tag bewegt.";
-    }
-    function simulieren(kurse) {
-      const gebuehr = 0.001;
-      const neu = () => ({ wert: 1, hoch: 1, minus: 0 });
-      const regel = neu(), halten = neu();
-      halten.wert = 1 - gebuehr;
-      let investiert = false, wechsel = 0;
-      const merken = k => {
-        k.hoch = Math.max(k.hoch, k.wert);
-        k.minus = Math.max(k.minus, 1 - k.wert / k.hoch);
-      };
-      for (let i = 49; i < kurse.length - 1; i++) {
-        const schnitt = kurse.slice(i - 49, i + 1).reduce((a, b) => a + b, 0) / 50;
-        const drin = kurse[i] > schnitt;
-        if (drin !== investiert) {
-          regel.wert *= 1 - gebuehr;
-          investiert = drin;
-          wechsel++;
-        }
-        // Die Entscheidung von heute wirkt erst auf die Bewegung bis morgen
-        const faktor = kurse[i + 1] / kurse[i];
-        if (investiert) regel.wert *= faktor;
-        halten.wert *= faktor;
-        merken(regel);
-        merken(halten);
-      }
-      return { regel, halten, wechsel, tage: kurse.length - 50 };
-    }
-
-    async function testen() {
-      const feld = document.getElementById("test");
-      try {
-        const antwort = await fetch("https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=1000");
-        if (!antwort.ok) throw new Error(antwort.status);
-        const kurse = (await antwort.json()).slice(0, -1).map(k => Number(k[4]));
-        const e = simulieren(kurse);
-        const zahl = x => x.toLocaleString("de-DE", { maximumFractionDigits: 0 });
-        const zeile = (name, k) => name + ": aus 1.000 $ wurden " + zahl(k.wert * 1000) +
-          " $. Größter Rückgang zwischendurch: " + zahl(k.minus * 100) + " %.";
-        feld.innerText = "Zeitraum: " + e.tage + " Tage, " + e.wechsel + " Käufe und Verkäufe.\n" +
-          zeile("Mit der Regel", e.regel) + "\n" + zeile("Einfach gehalten", e.halten);
-      } catch (fehler) {
-        feld.textContent = "Test konnte nicht geladen werden. Bitte Seite neu laden.";
-      }
-    }
-    testen();
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
-
-    let kurs = 0;
-
-    const GEBUEHR = 0.001;
-    const START = () => ({ bargeld: 10000, btc: 0, verlauf: [] });
-    let konto = START();
-    try { konto = JSON.parse(localStorage.getItem("uebungskonto")) || konto; } catch (e) {}
-    let regelDrueber = null;
-    const dollar = x => x.toLocaleString("de-DE", { style: "currency", currency: "USD" });
-    const melden = text => { document.getElementById("meldung").textContent = text; };
-
-    function speichern() {
-      try { localStorage.setItem("uebungskonto", JSON.stringify(konto)); } catch (e) {}
-    }
-
-    function kontoZeigen() {
-      if (!(kurs > 0)) return;
-      linienZeigen();
-      const gesamt = konto.bargeld + konto.btc * kurs;
-      document.getElementById("konto").textContent =
-        "Gesamt: " + dollar(gesamt) + " (" + (gesamt >= 10000 ? "+" : "−") + dollar(Math.abs(gesamt - 10000)) +
-        "). Bargeld: " + dollar(konto.bargeld) + ". Bitcoin: " +
-        konto.btc.toLocaleString("de-DE", { maximumFractionDigits: 6 }) + " BTC.";
-      if (regelDrueber !== null) {
-        const hat = konto.btc > 0;
-        const wort = regelDrueber ? (hat ? "Halten" : "Kaufen") : (hat ? "Verkaufen" : "Abwarten");
-        document.getElementById("signal").textContent =
-          "Übungsregel (50-Tage-Durchschnitt): " + wort + ". Sie liegt oft falsch und ist keine Empfehlung für echtes Geld.";
-      }
-      document.getElementById("auftrag").textContent = konto.sl || konto.tp
-        ? "Aktiv: Stop-Loss " + (konto.sl ? dollar(konto.sl) : "keiner") + ", Take-Profit " + (konto.tp ? dollar(konto.tp) : "keiner") + "."
-        : "Kein Stop-Loss und kein Take-Profit aktiv.";
-      document.getElementById("verlauf").innerText = konto.verlauf.slice(-5).reverse().join("\n");
-    }
-
-    function notieren(art, menge) {
-      konto.verlauf.push(new Date().toLocaleString("de-DE") + ": " + art + " " +
-        menge.toLocaleString("de-DE", { maximumFractionDigits: 6 }) + " BTC zu " + dollar(kurs));
-      speichern();
-      kontoZeigen();
-    }
-
-    function kaufen() {
-      const betrag = Number(document.getElementById("betrag").value);
-      if (!(kurs > 0)) return melden("Noch kein Live-Kurs.");
-      if (!(betrag > 0 && betrag <= konto.bargeld)) return melden("Der Betrag muss über 0 und höchstens so groß wie dein Bargeld sein.");
-      const menge = betrag * (1 - GEBUEHR) / kurs;
-      konto.bargeld -= betrag;
-      konto.btc += menge;
-      melden("Gekauft (Spielgeld).");
-      notieren("Kauf", menge);
-    }
-
-    function verkaufen() {
-      if (!(kurs > 0 && konto.btc > 0)) return melden("Du hast gerade keine Bitcoin zum Verkaufen.");
-      const menge = konto.btc;
-      konto.sl = 0;
-      konto.tp = 0;
-      konto.bargeld += menge * kurs * (1 - GEBUEHR);
-      konto.btc = 0;
-      melden("Verkauft (Spielgeld).");
-      notieren("Verkauf", menge);
-    }
-
-    function setzen() {
-      const sl = Number(document.getElementById("sl").value);
-      const tp = Number(document.getElementById("tp").value);
-      if (!(kurs > 0 && konto.btc > 0)) return melden("Kauf zuerst Bitcoin mit Spielgeld.");
-      if (sl && !(sl > 0 && sl < kurs)) return melden("Der Stop-Loss muss unter dem jetzigen Kurs liegen.");
-      if (tp && !(tp > kurs)) return melden("Der Take-Profit muss über dem jetzigen Kurs liegen.");
-      konto.sl = sl;
-      konto.tp = tp;
-      speichern();
-      melden("Gespeichert.");
-      kontoZeigen();
-    }
-
-    function pruefen() {
-      if (!(konto.btc > 0)) return;
-      const grund = konto.sl && kurs <= konto.sl ? "Stop-Loss" : konto.tp && kurs >= konto.tp ? "Take-Profit" : "";
-      if (!grund) return;
-      verkaufen();
-      melden(grund + " erreicht: im Übungskonto verkauft.");
-    }
-
-    document.getElementById("setzen").onclick = setzen;
-    document.getElementById("kaufen").onclick = kaufen;
-    document.getElementById("verkaufen").onclick = verkaufen;
-    document.getElementById("neu").onclick = () => {
-      if (!confirm("Übungskonto wirklich zurücksetzen?")) return;
-      konto = START();
-      speichern();
-      melden("Neu gestartet mit 10.000 $.");
-      kontoZeigen();
-    };
-
-    function live(intervall, nummer) {
-      const status = document.getElementById("live");
-      leitung = new WebSocket("wss://data-stream.binance.vision/ws/btcusdt@kline_" + intervall);
-      leitung.onmessage = nachricht => {
-        const k = JSON.parse(nachricht.data).k;
-        const neu = kerze(k.t, k.o, k.h, k.l, k.c);
-        kurs = neu.close;
-        if (daten[daten.length - 1].time === neu.time) daten[daten.length - 1] = neu;
-        else daten.push(neu);
-        kerzen.update(neu);
-        linie.update(schnittPunkt(daten.length - 1));
-        document.getElementById("preis").textContent =
-          "1 Bitcoin: " + kurs.toLocaleString("de-DE", { style: "currency", currency: "USD" });
-        status.textContent = "Live, zuletzt aktualisiert um " + new Date().toLocaleTimeString("de-DE");
-        pruefen();
-        kontoZeigen();
-      };
-      leitung.onclose = () => {
-        if (nummer !== wahl) return;
-        status.textContent = "Live-Verbindung unterbrochen, neuer Versuch …";
-        setTimeout(() => { if (nummer === wahl) zeigen(intervall); }, 5000);
-      };
-    }
-
-    // Stop-Loss und Take-Profit als Linien im Chart
-    function linienZeigen() {
-      if (!kerzen) return;
-      linien.forEach(l => kerzen.removePriceLine(l));
-      linien = [[konto.sl, "#ef5350", "Stop"], [konto.tp, "#26a69a", "Ziel"]]
-        .filter(e => e[0])
-        .map(e => kerzen.createPriceLine({ price: e[0], color: e[1], title: e[2] }));
-    }
-
-    function rechnen() {
-      const wert = id => Number(document.getElementById(id).value);
-      const kapital = wert("kapital"), prozent = wert("prozent");
-      const einstieg = wert("einstieg"), stopp = wert("stopp");
-      const feld = document.getElementById("ergebnis");
-      const dollar = x => x.toLocaleString("de-DE", { style: "currency", currency: "USD" });
-
-      if (!(kapital > 0 && prozent > 0 && prozent <= 100 && einstieg > 0 && stopp > 0)) {
-        feld.textContent = "Fülle alle Felder mit Zahlen über 0 aus (höchstens 100 %).";
-        return;
-      }
-      if (stopp >= einstieg) {
-        feld.textContent = "Der Stoppkurs muss unter dem Einstiegskurs liegen.";
-        return;
-      }
-      // Nie mehr kaufen, als das Kapital hergibt
-      const menge = Math.min(kapital * prozent / 100 / (einstieg - stopp), kapital / einstieg);
-      feld.textContent =
-        "Höchstens " + menge.toLocaleString("de-DE", { maximumFractionDigits: 6 }) + " BTC (Wert " +
-        dollar(menge * einstieg) + "). Verlust beim Stopp: etwa " + dollar(menge * (einstieg - stopp)) +
-        ", ohne Gebühren. Bei Kurssprüngen kann er größer sein.";
-    }
-    document.querySelectorAll("#kapital, #prozent, #einstieg, #stopp").forEach(f => f.addEventListener("input", rechnen));
-    start();
-  </script>
+  <script src="analyse.js"></script>
+  <script src="konto.js"></script>
+  <script src="chart.js"></script>
+  <script src="planer.js"></script>
 </body>
 </html>
