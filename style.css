@@ -32,3 +32,6 @@ summary { cursor: pointer; padding: 10px 0; font-weight: bold; }
 .zwei button, #senden { flex: 1; width: 100%; padding: 14px; }
 input[type=checkbox] { display: inline; width: auto; }
 #wartend { margin: 0; padding: 8px 12px; background: var(--rand); cursor: pointer; }
+#schild { display: none; position: absolute; z-index: 20; max-width: 75%; padding: 6px 8px; background: var(--panel); border: 2px solid; border-radius: 8px; }
+#schild small { display: block; margin-top: 4px; }
+#toast { display: none; position: absolute; left: 10px; bottom: 40px; z-index: 20; max-width: 80%; padding: 10px 12px; background: #fff; color: #111; border-radius: 8px; }
