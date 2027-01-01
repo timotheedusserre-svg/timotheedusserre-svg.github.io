@@ -49,13 +49,34 @@ async function zeigen(intervall) {
     document.querySelectorAll("[data-iv]").forEach(b => b.classList.toggle("an", b.dataset.iv === intervall));
     live(nummer);
   } catch (fehler) {
-    feld("live").textContent = "Fehler beim Laden. Bitte noch einmal tippen.";
+    if (nummer !== wahl) return;
+    veraltet("Keine Verbindung, neuer Versuch …");
+    setTimeout(() => { if (nummer === wahl) zeigen(intervall); }, 5000);
   }
 }
 
+let zuletzt = Date.now();
+
+// Alte Kurse sperren, damit man nicht damit handelt
+function veraltet(text) {
+  kurs = 0;
+  feld("live").textContent = text;
+  document.querySelectorAll("#info b").forEach(b => b.textContent = "–");
+}
+
+// Nach Ruhezustand oder Funkloch neu verbinden
+setInterval(() => {
+  if (kurs > 0 && Date.now() - zuletzt > 20000) {
+    veraltet("Kurs veraltet, verbinde neu …");
+    zeigen(takt);
+  }
+}, 5000);
+
 function live(nummer) {
   leitung = new WebSocket("wss://data-stream.binance.vision/ws/btcusdt@kline_" + takt);
+  zuletzt = Date.now();
   leitung.onmessage = nachricht => {
+    zuletzt = Date.now();
     const k = JSON.parse(nachricht.data).k;
     const neu = kerze(k.t, k.o, k.h, k.l, k.c, k.v);
     if (daten[daten.length - 1].time === neu.time) daten[daten.length - 1] = neu;
@@ -71,7 +92,10 @@ function live(nummer) {
     pruefen();
     kontoZeigen();
   };
-  leitung.onclose = () => setTimeout(() => { if (nummer === wahl) zeigen(takt); }, 5000);
+  leitung.onclose = () => {
+    veraltet("Verbindung unterbrochen, neuer Versuch …");
+    setTimeout(() => { if (nummer === wahl) zeigen(takt); }, 5000);
+  };
 }
 
 // Einstieg, Stop und Ziel als Linien
